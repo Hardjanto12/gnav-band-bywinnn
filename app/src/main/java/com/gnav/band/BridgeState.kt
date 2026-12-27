@@ -17,6 +17,12 @@ enum class AppLanguage(val code: String) {
     }
 }
 
+data class LiveNavSnapshot(
+    val isNavigating: Boolean = false,
+    val lastTurn: TurnInfo? = null,
+    val lastUpdatedAt: String? = null
+)
+
 object BridgeState {
     private const val PREFS_NAME = "gnav_band_prefs"
     private const val KEY_ENABLED = "bridge_enabled"
@@ -28,7 +34,31 @@ object BridgeState {
     private val timeFmt = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
 
     @Volatile
+    private var liveSnapshot: LiveNavSnapshot = LiveNavSnapshot()
+
+    @Volatile
     var onLogUpdated: (() -> Unit)? = null
+
+    @Volatile
+    var onStateUpdated: (() -> Unit)? = null
+
+    fun getLiveSnapshot(): LiveNavSnapshot = liveSnapshot
+
+    @Synchronized
+    fun updateLiveTurn(turn: TurnInfo, isLiveMaps: Boolean = true) {
+        liveSnapshot = LiveNavSnapshot(
+            isNavigating = isLiveMaps || liveSnapshot.isNavigating,
+            lastTurn = turn,
+            lastUpdatedAt = timeFmt.format(Date())
+        )
+        onStateUpdated?.invoke()
+    }
+
+    @Synchronized
+    fun clearLiveNavigation() {
+        liveSnapshot = liveSnapshot.copy(isNavigating = false)
+        onStateUpdated?.invoke()
+    }
 
     fun isEnabled(context: Context): Boolean {
         return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

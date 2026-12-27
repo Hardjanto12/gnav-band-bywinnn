@@ -54,6 +54,7 @@ class MainActivity : AppCompatActivity() {
             BridgeState.setLanguage(this, lang)
             applyLanguage(lang)
             refreshStatus()
+            renderBandPreview()
         }
 
         binding.switchEnabled.isChecked = BridgeState.isEnabled(this)
@@ -83,6 +84,7 @@ class MainActivity : AppCompatActivity() {
                 else -> BandVisualStyle.PROGRESS_BAR
             }
             BridgeState.setVisualStyle(this, style)
+            renderBandPreview()
         }
 
         binding.btnTestTurn.setOnClickListener {
@@ -91,6 +93,7 @@ class MainActivity : AppCompatActivity() {
             val sample = samples[sampleIndex % samples.size]
             sampleIndex++
             val style = BridgeState.getVisualStyle(this)
+            BridgeState.updateLiveTurn(sample, isLiveMaps = false)
             val sent = BandNotifier.postTurn(
                 this,
                 sample.formatTitle(style, lang),
@@ -119,25 +122,58 @@ class MainActivity : AppCompatActivity() {
                 binding.tvLog.text = BridgeState.getLogsText()
             }
         }
+        BridgeState.onStateUpdated = {
+            runOnUiThread {
+                renderBandPreview()
+            }
+        }
 
         applyLanguage(BridgeState.getLanguage(this))
+        renderBandPreview()
     }
 
     override fun onResume() {
         super.onResume()
         applyLanguage(BridgeState.getLanguage(this))
         refreshStatus()
+        renderBandPreview()
         binding.tvLog.text = BridgeState.getLogsText()
     }
 
     override fun onDestroy() {
         BridgeState.onLogUpdated = null
+        BridgeState.onStateUpdated = null
         super.onDestroy()
+    }
+
+    private fun renderBandPreview() {
+        val lang = BridgeState.getLanguage(this)
+        val isId = lang == AppLanguage.INDONESIAN
+        val style = BridgeState.getVisualStyle(this)
+        val snapshot = BridgeState.getLiveSnapshot()
+
+        if (snapshot.isNavigating) {
+            binding.tvLiveBadge.text = if (isId) "● Navigasi Aktif" else "● Navigating"
+            binding.tvLiveBadge.setTextColor(ContextCompat.getColor(this, R.color.status_ok))
+        } else {
+            binding.tvLiveBadge.text = if (isId) "○ Menunggu Maps" else "○ Standby"
+            binding.tvLiveBadge.setTextColor(ContextCompat.getColor(this, R.color.text_secondary))
+        }
+
+        val turn = snapshot.lastTurn ?: sampleTurnsFor(lang).first()
+        binding.tvBandTitle.text = turn.formatTitle(style, lang)
+        binding.tvBandBody.text = turn.formatBody(style, lang)
+        binding.tvBandTime.text = when {
+            snapshot.lastUpdatedAt != null -> snapshot.lastUpdatedAt
+            isId -> "Contoh tampilan"
+            else -> "Preview"
+        }
     }
 
     private fun applyLanguage(lang: AppLanguage) {
         if (lang == AppLanguage.INDONESIAN) {
             binding.tvSubtitle.text = "Jembatan navigasi Google Maps untuk Huawei Band 10"
+            binding.tvPreviewCardTitle.text = "Pratinjau Band 10"
             binding.tvLanguageTitle.text = "Bahasa / Language"
             binding.tvBridgeActiveLabel.text = "Aktifkan Bridge"
             binding.btnGrantListener.text = "Buka Pengaturan Akses Notifikasi"
@@ -158,6 +194,7 @@ class MainActivity : AppCompatActivity() {
             binding.btnClearLog.text = "Hapus"
         } else {
             binding.tvSubtitle.text = "Google Maps turn-by-turn bridge for Huawei Band 10"
+            binding.tvPreviewCardTitle.text = "Band 10 Live Preview"
             binding.tvLanguageTitle.text = "Language / Bahasa"
             binding.tvBridgeActiveLabel.text = "Bridge Active"
             binding.btnGrantListener.text = "Open Notification Access Settings"
