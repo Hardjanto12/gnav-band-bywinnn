@@ -1,10 +1,14 @@
 package com.gnav.band
 
 import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
 import android.provider.Settings
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -70,6 +74,10 @@ class MainActivity : AppCompatActivity() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 requestPostNotif.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
+        }
+
+        binding.btnGrantBattery.setOnClickListener {
+            openBatterySettings()
         }
 
         when (BridgeState.getVisualStyle(this)) {
@@ -178,6 +186,7 @@ class MainActivity : AppCompatActivity() {
             binding.tvBridgeActiveLabel.text = "Aktifkan Bridge"
             binding.btnGrantListener.text = "Buka Pengaturan Akses Notifikasi"
             binding.btnGrantPost.text = "Izinkan Notifikasi"
+            binding.btnGrantBattery.text = "Atur Baterai Tanpa Batasan"
             binding.tvHealthTitle.text = "Pengaturan Huawei Health"
             binding.tvHealthSteps.text =
                 "1. Buka Huawei Health → Perangkat → Band 10 → Notifikasi.\n" +
@@ -199,6 +208,7 @@ class MainActivity : AppCompatActivity() {
             binding.tvBridgeActiveLabel.text = "Bridge Active"
             binding.btnGrantListener.text = "Open Notification Access Settings"
             binding.btnGrantPost.text = "Allow Notifications"
+            binding.btnGrantBattery.text = "Allow Unrestricted Battery"
             binding.tvHealthTitle.text = "Huawei Health Setup"
             binding.tvHealthSteps.text =
                 "1. Open Huawei Health → Devices → Band 10 → Notifications.\n" +
@@ -256,5 +266,33 @@ class MainActivity : AppCompatActivity() {
             )
         )
         binding.btnGrantPost.isEnabled = !postGranted
+
+        val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+        val batteryUnrestricted = pm.isIgnoringBatteryOptimizations(packageName)
+
+        binding.tvBatteryStatus.text = if (isId) {
+            if (batteryUnrestricted) "Baterai: Tanpa Batasan (aman)" else "Baterai: Dioptimalkan (bisa terhenti di latar belakang)"
+        } else {
+            if (batteryUnrestricted) "Battery: Unrestricted (safe)" else "Battery: Optimized (may pause in background)"
+        }
+        binding.tvBatteryStatus.setTextColor(
+            ContextCompat.getColor(
+                this,
+                if (batteryUnrestricted) R.color.status_ok else R.color.status_warn
+            )
+        )
+        binding.btnGrantBattery.isEnabled = !batteryUnrestricted
+    }
+
+    @SuppressLint("BatteryLife")
+    private fun openBatterySettings() {
+        try {
+            val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                data = Uri.parse("package:$packageName")
+            }
+            startActivity(intent)
+        } catch (_: Exception) {
+            startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+        }
     }
 }
