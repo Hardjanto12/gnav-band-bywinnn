@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Gnav Band</string>
+    <string name="listener_service_name">Gnav Maps Listener</string>
+    <string name="channel_turns_name">Turn-by-Turn Alerts</string>
+    <string name="channel_turns_desc">Formatted navigation directions forwarded to Huawei Band 10</string>
+</resources>
